@@ -142,6 +142,10 @@ class TaskChroot():
         """Run a command in chroot."""
         raise NotImplementedError
 
+    def inject_product_data(self, config: i_custom.CustomSchemaInterface):
+        """Inject product data into the chroot."""
+        raise NotImplementedError
+
 
 class TaskApt():
     """Tasks for the apt packages properties."""

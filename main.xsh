@@ -242,6 +242,9 @@ def _main():
         _task_security = TaskSecurity(config.image.security, _task_chroot)
         _task_security.hardened()
 
+        # write the product data
+        _task_chroot.inject_product_data(config)
+
         # finally commit the changes
         _task_chroot.reconfigure()
         _arch = _task_chroot.run_ret("arch")

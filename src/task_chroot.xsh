@@ -5,8 +5,10 @@
 
 import os
 import shlex
+import subprocess
 # we are redefining the print to have colors
 # pylint: disable=redefined-builtin
+from src.i_custom import CustomSchemaInterface # pylint: disable=no-name-in-module
 from torizon_templates_utils.colors import print, Color, BgColor
 
 
@@ -107,3 +109,30 @@ class TaskChroot():
         # this will always return 0, as we are running it locally
         # if we have some error we will raise an exception
         return 0
+
+
+    def inject_product_data(self, config: CustomSchemaInterface):
+        """Inject the product data to the /etc/os-release"""
+        print("Injecting product data...")
+
+        # parse the os-release
+        _os_release = {}
+        with open(f"{self._root_dir}etc/os-release", "r", encoding="utf-8") as f :
+            for line in f:
+                if "=" in line:
+                    key, value = line.strip().split("=", 1)
+                    _os_release[key] = value.strip('"')
+
+        # inject the product data
+        _os_release["PRETTY_NAME"] = f"{config.image.name}"
+        _os_release["VERSION"] = f"{config.image.version}"
+        _os_release["VERSION_ID"] = f"{config.image.version}"
+
+        # write the os-release (requires sudo since root owns the chroot)
+        _content = "".join(f"{key}={value}\n" for key, value in _os_release.items())
+        subprocess.run(
+            ["sudo", "tee", f"{self._root_dir}etc/os-release"],
+            input=_content.encode(),
+            check=True,
+            stdout=subprocess.DEVNULL
+        )

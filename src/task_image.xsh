@@ -4,6 +4,7 @@
 # pylint: disable=wrong-import-order
 # pylint: disable=line-too-long
 
+import glob
 import os
 import re
 import subprocess
@@ -25,6 +26,8 @@ class TaskImage():
     _image_file = ""
     _boot_dir = ""
     _root_dir = ""
+    _boot_part = ""
+    _ostree_part = ""
 
 
     def __init__(self, config: i_custom.ImageConfig):
@@ -154,19 +157,54 @@ class TaskImage():
             self._loopdev = _match_parts.group(0)
             print(f"Loop device: {self._loopdev}", color=Color.BLACK, bg_color=BgColor.BLUE)
 
+            # find partitions by label
+            self._boot_part = ""
+            self._ostree_part = ""
+            for _part in sorted(glob.glob(f"/dev/mapper/{self._loopdev}p*")):
+                _result = subprocess.run(
+                    ["sudo", "blkid", "-s", "LABEL", "-o", "value", _part],
+                    capture_output=True, text=True, check=False
+                )
+
+                _label = _result.stdout.strip()
+
+                print(f"Partition found: {_part}, Label: {_label}")
+
+                if _label == "boot":
+                    self._boot_part = _part
+                elif _label == "BOOT":
+                    self._boot_part = _part
+                elif _label == "ostree":
+                    self._ostree_part = _part
+                elif _label == "rootfs":
+                    self._ostree_part = _part
+                elif _label == "rootfs_a":
+                    self._ostree_part = _part
+
+
+            if not self._boot_part or not self._ostree_part:
+                self.unmount()
+                Error_Out(
+                    f"Error: Could not find 'boot' or 'ostree' partitions in image: {self._image_file} : {self._boot_part}, {self._ostree_part}",
+                    Error.ENOFOUND
+                )
+
+
             # fill the rootfs
             try:
                 print("Filling rootfs from loop device partitions...")
-                sudo e2fsck -fy /dev/mapper/@(self._loopdev)p2
+                sudo e2fsck -fy @(self._ostree_part)
             except subprocess.CalledProcessError as e:
                 # get the ret code
                 print(f"e2fsc returned: {e.returncode}", color=Color.YELLOW)
-            sudo resize2fs -f /dev/mapper/@(self._loopdev)p2
+            sudo resize2fs -f @(self._ostree_part)
 
             # mount the image
-            sudo mount /dev/mapper/@(self._loopdev)p1 @(self._boot_dir)
-            sudo mount /dev/mapper/@(self._loopdev)p2 @(self._root_dir)
+            sudo mount @(self._boot_part) @(self._boot_dir)
+            sudo mount @(self._ostree_part) @(self._root_dir)
+
         else:
+            self.unmount()
             Error_Out(
                 f"Error mounting image: {self._image_file}",
                 Error.ENOFOUND
@@ -203,6 +241,11 @@ class TaskImage():
 
         # detach from the loop device
         sudo losetup -d /dev/@(self._loopdev)
+
         sleep 1
-        sudo dmsetup remove /dev/mapper/@(self._loopdev)p1
-        sudo dmsetup remove /dev/mapper/@(self._loopdev)p2
+
+        for _part in sorted(glob.glob(f"/dev/mapper/{self._loopdev}p*")):
+            subprocess.run(
+                ["sudo", "dmsetup", "remove", _part],
+                check=False
+            )
