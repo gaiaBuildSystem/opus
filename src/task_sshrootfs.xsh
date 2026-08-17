@@ -139,7 +139,7 @@ class TaskSshRootfs():
             print("No rootfs configurations to run chroot scripts commands.")
             return
 
-        if len(self._rootfs.chroot) > 0:
+        if self._rootfs.chroot is not None and len(self._rootfs.chroot) > 0:
             for _debug_script in self._rootfs.chroot:
                 print(f"Running debug script: {_debug_script}")
 
