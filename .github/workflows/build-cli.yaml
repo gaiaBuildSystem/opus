@@ -14,5 +14,5 @@ jobs:
         run: |
           echo "${{ secrets.DOCKER_PASS }}" | docker login -u ${{ secrets.DOCKER_USER }} --password-stdin
           cd ./.devcontainer
-          docker-compose build
+          docker compose build
           docker push pegamos/opus:latest
