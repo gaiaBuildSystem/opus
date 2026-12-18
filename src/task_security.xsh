@@ -35,6 +35,19 @@ class TaskSecurity():
             print("No security hardening to apply.")
             return
 
+        # 0. disable the systemd dev services
+        self._chroot.run(
+            "systemctl disable aqui.service"
+        )
+
+        self._chroot.run(
+            "systemctl disable aqui.service"
+        )
+
+        self._chroot.run(
+            "systemctl disable pair-fb.service"
+        )
+
         # 1. disable root login via SSH
         self._chroot.run(
             "sed -i 's/^PermitRootLogin yes/PermitRootLogin no/' /etc/ssh/sshd_config"
